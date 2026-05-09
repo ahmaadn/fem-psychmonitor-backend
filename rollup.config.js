@@ -1,3 +1,4 @@
+import path from 'node:path'
 import commonjs from '@rollup/plugin-commonjs'
 import { nodeResolve } from '@rollup/plugin-node-resolve'
 import terser from '@rollup/plugin-terser'
@@ -5,7 +6,17 @@ import typescript from '@rollup/plugin-typescript'
 import { defineConfig } from 'rollup'
 import dts from 'rollup-plugin-dts'
 
-const external = id => !id.startsWith('.') && !id.startsWith('/') && !id.includes('src/')
+const external = id => {
+  const normalizedId = id.replace(/\\/g, '/')
+  const isSourceId = normalizedId.startsWith('src/') || normalizedId.includes('/src/')
+
+  return (
+    !normalizedId.startsWith('\0') &&
+    !normalizedId.startsWith('.') &&
+    !path.isAbsolute(id) &&
+    !isSourceId
+  )
+}
 
 export default defineConfig([
   // ESM and CJS builds
@@ -74,10 +85,16 @@ export default defineConfig([
   {
     input: 'src/index.ts',
     external,
-    output: {
-      file: 'dist/index.d.ts',
-      format: 'esm',
-    },
+    output: [
+      {
+        file: 'dist/index.d.ts',
+        format: 'esm',
+      },
+      {
+        file: 'dist/index.d.cts',
+        format: 'esm',
+      },
+    ],
     plugins: [
       dts({
         tsconfig: './tsconfig.build.json',
