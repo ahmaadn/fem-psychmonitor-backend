@@ -1,212 +1,176 @@
-# Good TypeScript Library Template
+# fem-psychmonitor-server
 
-An opinionated production-ready TypeScript library template with automated builds, testing, and releases.
+Express 5 + Drizzle API for the **Fem-Psychmonitor** Flutter app.
 
-And believe me. **It is good.**
+The database driver is switchable by environment variable, so the same code
+runs against SQLite (local dev), an in-memory database (tests/CI), or
+PostgreSQL (deploy).
 
-> [!IMPORTANT]
-> Looking for a monorepo template tailored for multi-library development, with **nx** and same features as this template?  
-> [Check out `good-typescript-libraries-template`!](https://github.com/neg4n/good-typescript-libraries-template)
+> This package is a git submodule (`ahmaadn/fem-psychmonitor-backend`). Commit
+> inside `server/`, then update the submodule pointer in the parent repo.
 
-<img width="380" src="https://github.com/user-attachments/assets/e3ecf54c-13c4-4baa-a253-d2861d4bf4e9" />
-
-## Features
-
-- 📦 **Dual Package Support** - Outputs CommonJS and ESM builds
-- 🛡️ **Type Safety** - Extremely strict TypeScript configuration
-- 🔐 **Always up-to-date deps** - [Renovate](https://github.com/renovatebot/renovate) bot for CVE-aware automatic dependency updates
-- ✅ **Build Validation** - Uses `@arethetypeswrong/cli` to check package exports
-- 🧪 **Automated Testing** - Vitest with coverage reporting
-- 🎨 **Code Quality** - Biome linting and formatting with pre-commit hooks
-- 🚀 **Automated Releases** - Semantic versioning with changelog generation
-- ⚙️ **CI/CD Pipeline** - GitHub Actions for testing and publishing
-- 🔧 **One-Click Setup** - Automated repository configuration with `init.sh` script
-    - 🏛️ **Repository rulesets** - Branch protection with linear history and PR reviews
-    - 🚷 **Feature cleanup** - Disable wikis, projects, squash/merge commits
-    - 🔄 **Merge restrictions** - Rebase-only workflow at repository and ruleset levels
-    - 👑 **Admin bypass** - Repository administrators can bypass protection rules
-    - 🔍 **Actions verification** - Ensure GitHub Actions are enabled
-    - 🗝️ **Secrets validation** - Check and guide setup of required secrets
-
-## Tech Stack
-
-- **TypeScript** - Strict configuration for type safety
-- **Rollup** - Builds both CommonJS and ESM formats
-- **Biome** - Fast linting and formatting
-- **Vitest** - Testing with coverage reports
-- **Husky** - Pre-commit hooks for code quality
-- **Semantic Release** - Automated versioning and releases
-- **pnpm** - Fast package management with Corepack
-- **GitHub Actions** - CI/CD pipeline
-
-## Setup
-
-### 1. Use the template
-
-Run this in your terminal _[GitHub CLI](https://cli.github.com) required_
+## Quick start
 
 ```bash
-gh repo create my-typescript-library --clone --template neg4n/good-typescript-library-template --private && cd my-typescript-library
+pnpm install
+cp .env.example .env      # then set JWT_SECRET and JWT_REFRESH_SECRET
+pnpm dev                  # http://localhost:3000/health
 ```
 
-> [!NOTE]
-> Replace `my-typescript-library` with your new library name, you can also change the visiblity of the newly created repo by passing `--public` instead of `--private`! Read more about possible options in [GitHub CLI documentation](https://cli.github.com/manual/gh_repo_create)
+Both JWT secrets are required, must be at least 32 characters, and must differ
+from each other. Set the public `BACKEND_URL` so reset email links return to this
+server. Boot fails fast with an aggregated list of every invalid key.
 
-#### Setup via GitHub web interface
+Profile images are Cloudinary-only. Set `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; no image is written to local
+disk. Production boot requires all three values.
 
-If for some reason you can't run the mentioned commands in your terminal, click the "Use this template ▾" button below (or in the top right corner of the repository page)
-
-<a href="https://github.com/new?template_name=good-typescript-library-template&template_owner=neg4n">
-<img src="https://github.com/user-attachments/assets/784be0dd-530f-4135-b042-ab59dc9124a6" width="200" />
-</a>
-
-
-### 2. Minimal Setup
-
-Run the initialization script to automatically configure your repository:
-
-```bash
-# One-command setup
-./init.sh
-```
-
-This script will:
-- 🔒 **Create repository rulesets** for branch protection (linear history, PR reviews)
-- 🚫 **Disable unnecessary features** (wikis, projects, squash/merge commits)
-- ⚙️ **Configure merge settings** (rebase-only workflow at repository and ruleset levels)
-- 👤 **Grant admin bypass** permissions for repository administrators
-- 🔧 **Verify GitHub Actions** and validate repository configuration
-- 🔑 **Check required secrets** and provide setup instructions
-
-### 3. Required Secrets
-
-The script will guide you to set up these secrets if missing:
-
-**NPM_TOKEN** (for publishing):
-```bash
-# Generate NPM token with OTP for enhanced security
-pnpm token create --otp=<YOUR_OTP> --registry=https://registry.npmjs.org/
-
-# Set the token as repository secret
-gh secret set NPM_TOKEN --body "your-npm-token-here"
-```
-
-**ACTIONS_BRANCH_PROTECTION_BYPASS** (for automated releases):
-```bash
-# Create Personal Access Token with 'repo' permissions
-# Visit: https://github.com/settings/personal-access-tokens/new
-
-# Set the PAT as repository secret
-gh secret set ACTIONS_BRANCH_PROTECTION_BYPASS --body "your-pat-token-here"
-```
+Password email uses `MAIL_TRANSPORT=gmail` with `GOOGLE_MAIL_USER` and a Google
+App Password in `GOOGLE_APP_PASSWORD`. `MAIL_TRANSPORT=console` is the local/CI
+fallback. A failed Gmail delivery also logs the reset URL as the requested
+console fallback.
 
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Watch mode build |
-| `pnpm build` | Production build |
-| `pnpm build:check` | Build + package validation |
-| `pnpm test` | Run tests |
-| `pnpm test:watch` | Watch mode testing |
-| `pnpm test:coverage` | Generate coverage report |
-| `pnpm lint` | Check linting and formatting |
-| `pnpm lint:fix` | Fix linting and formatting issues |
-| `pnpm typecheck` | TypeScript type checking |
-| `pnpm release` | Create release (CI only) |
+| `pnpm dev` | Watch-mode server (`tsx watch`) |
+| `pnpm start` | Run the server once |
+| `pnpm typecheck` | `tsc --noEmit` |
+| `pnpm lint` / `pnpm lint:fix` | Biome check / autofix |
+| `pnpm test` | Vitest (in-memory driver) |
+| `pnpm test:coverage` | Vitest + coverage report |
+| `pnpm db:generate` | Generate migrations for the current `DB_DRIVER` |
+| `pnpm db:migrate` | Apply migrations (Postgres deploy path) |
 
-## Renovate
+CI gate order on PR and `main`: **typecheck → lint → test:coverage**.
 
-`renovate.json5` already turns onboarding off, so Renovate will start opening update PRs as soon as the GitHub App is installed. Enable it like this:
+## Database drivers
 
-1. Visit https://github.com/apps/renovate and click **Install**.
-2. Choose your personal account or organization, then pick **All repos** or **Only select repos** (include this one).
-3. Approve the requested permissions to finish installation. Renovate will run shortly after and open PRs based on `renovate.json5`.
+`DB_DRIVER` selects the backend:
 
-Notes:
-- Want to stop it? Uninstall the app or set `"enabled": false` in `renovate.json5`.
-- Need custom rules (schedules, groups, automerge)? Extend `renovate.json5` - no extra onboarding PR is required.
+| Value | Storage | Migrations | Seed |
+|-------|---------|------------|------|
+| `sqlite` | file at `SQLITE_PATH` (default `./data/app.sqlite`) | on boot | on boot, if empty |
+| `memory` | anonymous `:memory:` | on boot | on boot |
+| `postgres` | `DATABASE_URL` (required) | `pnpm db:migrate` in deploy — **never** on boot | `pnpm db:seed` (deploy step, not yet implemented) |
 
-## FAQ
+SQLite connections set `foreign_keys=ON`, `busy_timeout=5000`, and `journal_mode=WAL`
+(skipped for `:memory:`).
 
-#### How do I modify the merging methods?
+### Generating migrations
 
-`good-typescript-library-template` sets **rebase-only** at both repository and main branch levels. Here's how to modify this:
+The emitted SQL is dialect-specific and **not** interchangeable, so each dialect
+has its own folder and journal. Generate both when the schema changes:
 
-##### **Current Setup**
-- **Repository**: Rebase merging only (squash/merge disabled)
-- **Main branch ruleset**: Requires rebase merging
-
-##### **To Change Merge Methods**
-
-**For repository-wide changes:**
-- **Settings > General > Pull Requests** - toggle merge methods
-
-**For branch-specific changes:**
-- **Settings > Rules** - edit the main branch ruleset's "Require merge type"
-
-##### **Precedence Rules**
-1. Repository settings define what's **available**
-2. Rulesets add **restrictions** on top  
-3. **Most restrictive wins** - if repository disallows a method but ruleset requires it, merging is **blocked**
-
-##### **Common Modifications**
-- **Allow all methods**: Enable squash/merge in repo settings + remove "Require merge type" from ruleset
-- **Squash-only**: Change repo settings to squash-only OR keep current repo settings + change ruleset to require squash
-- **Different rules per branch**: Create additional rulesets for other branch patterns
-
-> [!TIP]
-> Since `good-typescript-library-template` is rebase-only, you must enable other methods in repository settings before rulesets can use them.
-
-#### How to solve pnpm lockfile error on my CI/CD?
-
-If you're seeing this error in your CI/CD (GitHub Actions) pipeline:
-
-```
-[...]
-
-ERR_PNPM_OUTDATED_LOCKFILE  Cannot install with "frozen-lockfile" because pnpm-lock.yaml is not up to date with <ROOT>/package.json
-
-[...]
-```
-
-##### **Why This Happens**
-This template uses `--frozen-lockfile` flag to ensure consistent installations in CI/CD. The error occurs when your `package.json` has been modified but the `pnpm-lock.yaml` hasn't been updated to match.
-
-##### **Solution**
-Run the following command locally:
 ```bash
-pnpm install
+DB_DRIVER=sqlite   pnpm db:generate   # -> drizzle/sqlite/
+DB_DRIVER=postgres pnpm db:generate   # -> drizzle/pg/
 ```
 
-This will:
-1. Update your `pnpm-lock.yaml` to match your `package.json`
-2. Install any new dependencies
-3. Resolve version conflicts
+`db:generate` only reads schema files, so it works with no database reachable.
 
-Then commit the updated lockfile:
+## Architecture
+
+```
+src/
+  env.ts              Zod-validated environment; fails fast at boot
+  index.ts            App factory, middleware stack, router mounts, boot()
+  config/             errors (wire envelope), logger, validation, asyncHandler
+  db/
+    client.ts         Driver factory, tables, transactions, health probe
+    migrator.ts       Boot migrations (sqlite/memory only)
+    seed.ts           Idempotent master-table seeding
+    schema/{sqlite,pg}.ts   Per-dialect schemas, structurally equivalent
+    repos/            Dialect-agnostic data access (users, sessions, stats)
+    seed/*.json       Copies of assets/questions/* (see caveat below)
+  middleware/auth.ts  Bearer-token guard, populates req.auth
+  routes/             auth, users, sessions, stats, master, sync
+  services/           auth (bcrypt/JWT/rotation), mailer, Cloudinary
+```
+
+Route handlers talk only to `src/db/repos/*`, never to a dialect-specific
+schema. Swapping drivers touches `db/client.ts` alone.
+
+## API
+
+Base path `/api/v1`. API field names are the app's **camelCase**, so the existing
+Flutter `fromJson` implementations work unmodified. The reset-password link and
+form are HTML served by this same backend; no frontend URL is required.
+
+Errors are always `{ error: { code, message, details? } }` with `code` drawn from
+a closed set: `VALIDATION_ERROR`, `AUTH_INVALID_CREDENTIALS`,
+`AUTH_TOKEN_INVALID`, `NOT_FOUND`, `CONFLICT`, `RATE_LIMITED`, `INTERNAL`.
+
+**Meta** (unversioned, for probes) — `GET /` · `GET /health`
+
+**Auth** — `POST /auth/register` (201, 409 on duplicate email) ·
+`POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` (204) ·
+`POST /auth/forgot-password` (always 202) · `GET /auth/reset-password?token=...`
+(backend-hosted form) · `POST /auth/reset-password` (204 for JSON, completion page
+for form submission)
+
+**Users** (bearer) — `GET /users/me` · `PUT /users/me` ·
+`PUT /users/me/avatar` (multipart `image`, max 5 MB) · `DELETE /users/me/avatar` ·
+`POST /users/me/password` · `PUT /users/me/assessment` · `DELETE /users/me` (204) ·
+`POST /users/me/reset` (204)
+
+**Sessions** (bearer) — `GET /sessions?limit=&offset=&days=&on=YYYY-MM-DD` ·
+`GET /sessions/calendar?year=&month=` · `PUT /sessions/:id` ·
+`GET /sessions/:id` · `PATCH /sessions/:id` · `DELETE /sessions/:id` (204)
+
+**Stats** (bearer) — `GET /stats/home` · `GET /stats/weekly` · `GET /stats/series?days=7`
+
+**Master** (public) — `GET /master/ocean` · `GET /master/psych`
+
+**Sync** (bearer) — `GET /sync?since=<epochMs>`
+
+### Notes that matter
+
+- **`PUT /sessions/:id`, not `POST /sessions`.** The client owns the session id,
+  which makes a retried sync push idempotent by construction.
+- **`note` semantics.** An absent key leaves the note alone; `null` and `""`
+  both clear it, matching `sqlite_detection_repository.dart`.
+- **`allProbs` is length 6** in `EmotionLabelType` order: happy, sad, anger,
+  fearful, disgust, neutral. Do not reorder — see `AGENTS.md`.
+- **`displayEmotion = correctedEmotion ?? dominantEmotion`** stays client-side;
+  the server stores and returns both columns verbatim. Stats endpoints do apply
+  the rule when aggregating, to match the local screens.
+- **`tzOffsetMinutes`** on `/stats/*` shifts day bucketing to the client's local
+  calendar. It uses the sign convention of `Date#getTimezoneOffset()` (UTC+7 is
+  `-420`). Omitted means UTC, which will disagree with a non-UTC user's screen.
+- **`audioFilePath` is opaque.** Stored for round-trip fidelity, never resolved.
+- **Guests never sync.** `continueAsGuest()` hardcodes `guest_local` /
+  `guest@local` on every install, so the server has no guest concept and rejects
+  `guest@local` at registration.
+- **Refresh tokens rotate strictly** and are stored only as SHA-256 hashes.
+  Reusing a revoked token revokes the user's whole family and returns 401.
+- **Avatar URLs are server-owned.** `PUT /users/me` does not accept `avatarUrl`;
+  clients upload image bytes to the avatar endpoint and receive the Cloudinary
+  HTTPS URL in the returned user object.
+
+## Seed data caveat
+
+`src/db/seed/{ocean,psych_localized,saran_ocean}.json` are **copies** of
+`assets/questions/*` from the parent Flutter repo. A submodule cannot reach
+`../assets/`, and symlinks are unreliable on Windows.
+
+These copies drift silently if the app's JSON changes. Re-sync with:
+
 ```bash
-git add pnpm-lock.yaml
-git commit -m "chore: update pnpm lockfile"
+cp ../assets/questions/{ocean,psych_localized,saran_ocean}.json src/db/seed/
 ```
 
-> [!TIP]
-> This is expected behavior and ensures your CI/CD uses the exact same dependency versions as your local environment.
+`psych.json` is deliberately excluded — `QuestionSeeder` uses the localised
+variant.
 
-#### Why Linear History?
+## Client wiring status
 
-Linear history provides several benefits for library releases:
-
-- **Clean commit history** - Easy to track changes and debug issues
-- **Simplified releases** - Semantic release works better with linear commits
-- **Clear changelog** - Each commit represents a complete change
-- **Better debugging** - `git bisect` works more effectively
-- **Consistent workflow** - Forces proper PR review process
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development workflow, commit conventions, and contribution guidelines.
+The Flutter app currently wires `Sqlite*Repository` with no `baseUrl`, so
+`SqliteSyncService.isEnabled` is `false` and nothing reaches this server yet.
+Implementing `Api*Repository`, filling in `SqliteSyncService._dispatch`, and
+setting `baseUrl` is a separate follow-up on the app side.
 
 ## License
 
-The MIT License
+MIT — see [LICENSE](LICENSE). Contribution workflow in [CONTRIBUTING.md](CONTRIBUTING.md).
