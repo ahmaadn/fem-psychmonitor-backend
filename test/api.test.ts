@@ -146,6 +146,40 @@ describe('auth guard', () => {
   })
 })
 
+describe('profile image upload contract', () => {
+  it('rejects client-controlled avatar URLs on the profile endpoint', async () => {
+    const res = await api<ErrorBody>('PUT', '/api/v1/users/me', {
+      body: { avatarUrl: 'https://example.com/not-cloudinary.jpg' },
+    })
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('requires multipart image field before contacting Cloudinary', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/users/me/avatar`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${accessToken}` },
+      body: new FormData(),
+    })
+    expect(response.status).toBe(400)
+    const body = (await response.json()) as ErrorBody
+    expect(body.error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('rejects unsupported multipart file types', async () => {
+    const body = new FormData()
+    body.append('image', new Blob(['not an image'], { type: 'text/plain' }), 'avatar.txt')
+    const response = await fetch(`${baseUrl}/api/v1/users/me/avatar`, {
+      method: 'PUT',
+      headers: { authorization: `Bearer ${accessToken}` },
+      body,
+    })
+    expect(response.status).toBe(400)
+    const result = (await response.json()) as ErrorBody
+    expect(result.error.code).toBe('VALIDATION_ERROR')
+  })
+})
+
 describe('PUT /api/v1/sessions/:id — idempotent upsert', () => {
   it('creates a session and returns it with its results', async () => {
     const fixture = sessionFixture()

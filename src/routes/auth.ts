@@ -36,9 +36,10 @@ import {
   revokeAllRefreshTokens,
   rotateRefreshToken,
   signAccessToken,
+  validatePasswordReset,
   verifyPassword,
 } from '../services/auth'
-import { sendPasswordResetEmail } from '../services/mailer'
+import { buildPasswordResetUrl, sendPasswordResetEmail } from '../services/mailer'
 
 const GUEST_EMAIL = 'guest@local'
 
@@ -76,6 +77,37 @@ const resetSchema = z.object({
   token: z.string().min(1, 'token is required'),
   newPassword: passwordSchema,
 })
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>'"]/g, character => {
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      "'": '&#39;',
+      '"': '&quot;',
+    }
+    return entities[character] as string
+  })
+}
+
+function resetPasswordPage(token: string, errorMessage?: string): string {
+  const safeToken = escapeHtml(token)
+  const safeError = errorMessage ? `<p class="error">${escapeHtml(errorMessage)}</p>` : ''
+  return `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reset password</title>
+<style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#252525}form{display:grid;gap:1rem}input,button{font:inherit;padding:.75rem;border:1px solid #bbb;border-radius:.5rem}button{cursor:pointer;background:#c66f80;color:#fff;border:0}.error{color:#a33}</style></head>
+<body><h1>Reset your password</h1>${safeError}<form method="post" action="${escapeHtml(buildPasswordResetUrl(token))}">
+<input type="hidden" name="token" value="${safeToken}"><label>New password<input name="newPassword" type="password" minlength="8" required autocomplete="new-password"></label>
+<button type="submit">Reset password</button></form></body></html>`
+}
+
+function passwordResetCompletePage(): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Password reset</title>
+<style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#252525}</style></head>
+<body><h1>Password reset complete</h1><p>You can now return to Fem-Psychmonitor and sign in with your new password.</p></body></html>`
+}
 
 export const authRouter: Router = Router()
 
@@ -152,6 +184,19 @@ authRouter.post(
   })
 )
 
+authRouter.get(
+  '/reset-password',
+  asyncHandler(async (req, res) => {
+    const token = typeof req.query['token'] === 'string' ? req.query['token'] : ''
+    if (!token) {
+      res.status(400).type('html').send(resetPasswordPage('', 'Reset token is required.'))
+      return
+    }
+    await validatePasswordReset(token)
+    res.type('html').send(resetPasswordPage(token))
+  })
+)
+
 authRouter.post(
   '/reset-password',
   asyncHandler(async (req, res) => {
@@ -160,6 +205,10 @@ authRouter.post(
     await changePasswordForReset(record.userId, body.newPassword)
     // A password change invalidates every outstanding session.
     await revokeAllRefreshTokens(record.userId)
+    if (req.is('application/x-www-form-urlencoded')) {
+      res.type('html').send(passwordResetCompletePage())
+      return
+    }
     res.status(204).end()
   })
 )

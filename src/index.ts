@@ -43,6 +43,7 @@ export function createApp(): Express {
   // A session with many result windows is still only a few KB; 1mb is
   // generous headroom while still bounding a hostile request.
   app.use(express.json({ limit: '1mb' }))
+  app.use(express.urlencoded({ extended: false, limit: '16kb' }))
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     logger.debug({ method: req.method, path: req.path }, 'request')

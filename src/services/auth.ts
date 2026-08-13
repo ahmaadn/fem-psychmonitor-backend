@@ -19,7 +19,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 import bcrypt from 'bcrypt'
-import { eq } from 'drizzle-orm'
+import { and, eq, isNull } from 'drizzle-orm'
 import jwt, { type SignOptions } from 'jsonwebtoken'
 
 import { AppError } from '../config/errors'
@@ -223,15 +223,19 @@ export async function revokeAllRefreshTokens(userId: string): Promise<void> {
 export async function issuePasswordReset(userId: string): Promise<string> {
   const token = randomToken(32)
   const tokenHash = sha256(token)
-  await getDb()
-    .insert(tables.passwordResets)
-    .values({
-      id: generateId('rst'),
-      userId,
-      tokenHash,
-      expiresAt: Date.now() + 60 * 60 * 1000, // 1 hour
-      usedAt: null,
-    })
+  const db = getDb()
+  const now = Date.now()
+  await db
+    .update(tables.passwordResets)
+    .set({ usedAt: now })
+    .where(and(eq(tables.passwordResets.userId, userId), isNull(tables.passwordResets.usedAt)))
+  await db.insert(tables.passwordResets).values({
+    id: generateId('rst'),
+    userId,
+    tokenHash,
+    expiresAt: now + 60 * 60 * 1000, // 1 hour
+    usedAt: null,
+  })
   return token
 }
 
@@ -242,7 +246,7 @@ export interface PasswordResetRecord {
   usedAt: number | null
 }
 
-export async function consumePasswordReset(token: string): Promise<PasswordResetRecord> {
+export async function validatePasswordReset(token: string): Promise<PasswordResetRecord> {
   const tokenHash = sha256(token)
   const db = getDb()
   const found = await db
@@ -254,11 +258,32 @@ export async function consumePasswordReset(token: string): Promise<PasswordReset
   if (!row) throw AppError.tokenInvalid('Reset token is invalid')
   if (row.usedAt !== null) throw AppError.tokenInvalid('Reset token already used')
   if (row.expiresAt <= Date.now()) throw AppError.tokenInvalid('Reset token has expired')
-  await db
-    .update(tables.passwordResets)
-    .set({ usedAt: Date.now() })
-    .where(eq(tables.passwordResets.id, row.id))
   return row
+}
+
+export async function consumePasswordReset(token: string): Promise<PasswordResetRecord> {
+  const tokenHash = sha256(token)
+  const now = Date.now()
+
+  return runInTransaction(async tx => {
+    const found = await tx
+      .select()
+      .from(tables.passwordResets)
+      .where(eq(tables.passwordResets.tokenHash, tokenHash))
+      .limit(1)
+    const row = found[0]
+    if (!row) throw AppError.tokenInvalid('Reset token is invalid')
+    if (row.usedAt !== null) throw AppError.tokenInvalid('Reset token already used')
+    if (row.expiresAt <= now) throw AppError.tokenInvalid('Reset token has expired')
+
+    const claimed = await tx
+      .update(tables.passwordResets)
+      .set({ usedAt: now })
+      .where(and(eq(tables.passwordResets.id, row.id), isNull(tables.passwordResets.usedAt)))
+      .returning({ id: tables.passwordResets.id })
+    if (claimed.length !== 1) throw AppError.tokenInvalid('Reset token already used')
+    return row
+  })
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────────

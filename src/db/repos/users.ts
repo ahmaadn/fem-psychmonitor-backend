@@ -143,7 +143,6 @@ export interface UpdateProfileInput {
   fullName?: string | undefined
   phone?: string | null | undefined
   dateOfBirth?: number | null | undefined
-  avatarUrl?: string | null | undefined
 }
 
 export async function updateProfile(
@@ -160,11 +159,22 @@ export async function updateProfile(
   if (patch.fullName !== undefined) set.fullName = patch.fullName
   if (patch.phone !== undefined) set.phone = patch.phone
   if (patch.dateOfBirth !== undefined) set.dateOfBirth = patch.dateOfBirth
-  if (patch.avatarUrl !== undefined) set.avatarUrl = patch.avatarUrl
-
   await db.update(tables.users).set(set).where(eq(tables.users.id, userId))
   const after = await findUserById(userId)
   if (!after) throw AppError.internal('User vanished during update')
+  return after
+}
+
+export async function updateAvatar(userId: string, avatarUrl: string | null): Promise<UserRowJson> {
+  const existing = await findUserById(userId)
+  if (!existing) throw AppError.notFound('User not found')
+
+  await getDb()
+    .update(tables.users)
+    .set({ avatarUrl, updatedAt: Date.now() })
+    .where(eq(tables.users.id, userId))
+  const after = await findUserById(userId)
+  if (!after) throw AppError.internal('User vanished during avatar update')
   return after
 }
 

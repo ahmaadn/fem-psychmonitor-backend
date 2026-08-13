@@ -85,6 +85,7 @@ export function errorBody(error: AppError) {
  */
 export function wrapError(error: unknown): AppError {
   if (error instanceof AppError) return error
+  if (error instanceof SyntaxError) return AppError.validation('Invalid request body')
   if (error instanceof Error && error.name === 'ZodError') {
     return AppError.validation('Invalid request body', (error as { errors?: unknown[] }).errors)
   }

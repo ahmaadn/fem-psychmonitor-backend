@@ -12,7 +12,7 @@ import { z } from 'zod'
 export const DB_DRIVERS = ['sqlite', 'memory', 'postgres'] as const
 export type DbDriver = (typeof DB_DRIVERS)[number]
 
-export const MAIL_TRANSPORTS = ['logger', 'smtp'] as const
+export const MAIL_TRANSPORTS = ['console', 'gmail'] as const
 export type MailTransport = (typeof MAIL_TRANSPORTS)[number]
 
 const optionalTrimmed = z
@@ -53,8 +53,19 @@ const envSchema = z
     JWT_ACCESS_EXPIRATION: z.string().trim().min(1).default('60m'),
     JWT_REFRESH_EXPIRATION: z.string().trim().min(1).default('7d'),
 
-    MAIL_TRANSPORT: z.enum(MAIL_TRANSPORTS).default('logger'),
+    BACKEND_URL: z
+      .url()
+      .default('http://localhost:3000')
+      .transform(value => value.replace(/\/$/, '')),
+    MAIL_TRANSPORT: z.enum(MAIL_TRANSPORTS).default('console'),
     MAIL_FROM: optionalTrimmed,
+    GOOGLE_MAIL_USER: optionalTrimmed,
+    GOOGLE_APP_PASSWORD: optionalTrimmed,
+
+    CLOUDINARY_CLOUD_NAME: optionalTrimmed,
+    CLOUDINARY_API_KEY: optionalTrimmed,
+    CLOUDINARY_API_SECRET: optionalTrimmed,
+    CLOUDINARY_FOLDER: z.string().trim().min(1).default('fem-psychmonitor/avatars'),
 
     CORS_ORIGINS: commaSeparatedList,
   })
@@ -74,6 +85,44 @@ const envSchema = z
         message: 'must differ from JWT_SECRET',
       })
     }
+
+    if (value.MAIL_TRANSPORT === 'gmail') {
+      if (!value.GOOGLE_MAIL_USER) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GOOGLE_MAIL_USER'],
+          message: 'is required when MAIL_TRANSPORT=gmail',
+        })
+      }
+      if (!value.GOOGLE_APP_PASSWORD) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['GOOGLE_APP_PASSWORD'],
+          message: 'is required when MAIL_TRANSPORT=gmail',
+        })
+      }
+    }
+
+    const cloudinaryValues = [
+      value.CLOUDINARY_CLOUD_NAME,
+      value.CLOUDINARY_API_KEY,
+      value.CLOUDINARY_API_SECRET,
+    ]
+    const configuredCloudinaryValues = cloudinaryValues.filter(Boolean).length
+    if (configuredCloudinaryValues > 0 && configuredCloudinaryValues < cloudinaryValues.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message: 'cloud name, API key, and API secret must be configured together',
+      })
+    }
+    if (value.NODE_ENV === 'production' && configuredCloudinaryValues === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLOUDINARY_CLOUD_NAME'],
+        message: 'Cloudinary credentials are required in production',
+      })
+    }
   })
 
 export type Env = {
@@ -89,8 +138,15 @@ export type Env = {
   jwtRefreshSecret: string
   jwtAccessExpiration: string
   jwtRefreshExpiration: string
+  backendUrl: string
   mailTransport: MailTransport
   mailFrom: string | undefined
+  googleMailUser: string | undefined
+  googleAppPassword: string | undefined
+  cloudinaryCloudName: string | undefined
+  cloudinaryApiKey: string | undefined
+  cloudinaryApiSecret: string | undefined
+  cloudinaryFolder: string
   corsOrigins: string[]
 }
 
@@ -125,8 +181,15 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
     jwtRefreshSecret: parsed.JWT_REFRESH_SECRET,
     jwtAccessExpiration: parsed.JWT_ACCESS_EXPIRATION,
     jwtRefreshExpiration: parsed.JWT_REFRESH_EXPIRATION,
+    backendUrl: parsed.BACKEND_URL,
     mailTransport: parsed.MAIL_TRANSPORT,
     mailFrom: parsed.MAIL_FROM,
+    googleMailUser: parsed.GOOGLE_MAIL_USER,
+    googleAppPassword: parsed.GOOGLE_APP_PASSWORD,
+    cloudinaryCloudName: parsed.CLOUDINARY_CLOUD_NAME,
+    cloudinaryApiKey: parsed.CLOUDINARY_API_KEY,
+    cloudinaryApiSecret: parsed.CLOUDINARY_API_SECRET,
+    cloudinaryFolder: parsed.CLOUDINARY_FOLDER,
     corsOrigins: parsed.CORS_ORIGINS,
   }
 }

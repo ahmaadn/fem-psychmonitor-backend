@@ -18,7 +18,17 @@ pnpm dev                  # http://localhost:3000/health
 ```
 
 Both JWT secrets are required, must be at least 32 characters, and must differ
-from each other. Boot fails fast with an aggregated list of every invalid key.
+from each other. Set the public `BACKEND_URL` so reset email links return to this
+server. Boot fails fast with an aggregated list of every invalid key.
+
+Profile images are Cloudinary-only. Set `CLOUDINARY_CLOUD_NAME`,
+`CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; no image is written to local
+disk. Production boot requires all three values.
+
+Password email uses `MAIL_TRANSPORT=gmail` with `GOOGLE_MAIL_USER` and a Google
+App Password in `GOOGLE_APP_PASSWORD`. `MAIL_TRANSPORT=console` is the local/CI
+fallback. A failed Gmail delivery also logs the reset URL as the requested
+console fallback.
 
 ## Scripts
 
@@ -76,7 +86,7 @@ src/
     seed/*.json       Copies of assets/questions/* (see caveat below)
   middleware/auth.ts  Bearer-token guard, populates req.auth
   routes/             auth, users, sessions, stats, master, sync
-  services/           auth (bcrypt/JWT/rotation), mailer
+  services/           auth (bcrypt/JWT/rotation), mailer, Cloudinary
 ```
 
 Route handlers talk only to `src/db/repos/*`, never to a dialect-specific
@@ -84,8 +94,9 @@ schema. Swapping drivers touches `db/client.ts` alone.
 
 ## API
 
-Base path `/api/v1`. JSON only. Field names are the app's **camelCase**, so the
-existing Flutter `fromJson` implementations work unmodified.
+Base path `/api/v1`. API field names are the app's **camelCase**, so the existing
+Flutter `fromJson` implementations work unmodified. The reset-password link and
+form are HTML served by this same backend; no frontend URL is required.
 
 Errors are always `{ error: { code, message, details? } }` with `code` drawn from
 a closed set: `VALIDATION_ERROR`, `AUTH_INVALID_CREDENTIALS`,
@@ -95,9 +106,12 @@ a closed set: `VALIDATION_ERROR`, `AUTH_INVALID_CREDENTIALS`,
 
 **Auth** — `POST /auth/register` (201, 409 on duplicate email) ·
 `POST /auth/login` · `POST /auth/refresh` · `POST /auth/logout` (204) ·
-`POST /auth/forgot-password` (always 202) · `POST /auth/reset-password` (204)
+`POST /auth/forgot-password` (always 202) · `GET /auth/reset-password?token=...`
+(backend-hosted form) · `POST /auth/reset-password` (204 for JSON, completion page
+for form submission)
 
 **Users** (bearer) — `GET /users/me` · `PUT /users/me` ·
+`PUT /users/me/avatar` (multipart `image`, max 5 MB) · `DELETE /users/me/avatar` ·
 `POST /users/me/password` · `PUT /users/me/assessment` · `DELETE /users/me` (204) ·
 `POST /users/me/reset` (204)
 
@@ -131,6 +145,9 @@ a closed set: `VALIDATION_ERROR`, `AUTH_INVALID_CREDENTIALS`,
   `guest@local` at registration.
 - **Refresh tokens rotate strictly** and are stored only as SHA-256 hashes.
   Reusing a revoked token revokes the user's whole family and returns 401.
+- **Avatar URLs are server-owned.** `PUT /users/me` does not accept `avatarUrl`;
+  clients upload image bytes to the avatar endpoint and receive the Cloudinary
+  HTTPS URL in the returned user object.
 
 ## Seed data caveat
 

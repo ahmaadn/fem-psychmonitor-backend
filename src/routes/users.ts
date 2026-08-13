@@ -2,7 +2,9 @@
  * `/api/v1/users/me/*`
  *
  *  - GET   /users/me
- *  - PUT   /users/me       (partial: fullName, phone, dateOfBirth, avatarUrl)
+ *  - PUT   /users/me       (partial: fullName, phone, dateOfBirth)
+ *  - PUT   /users/me/avatar (multipart field `image`, stored in Cloudinary)
+ *  - DELETE /users/me/avatar
  *  - POST  /users/me/password
  *  - PUT   /users/me/assessment (ocean + psych; appends mental_score_log)
  *  - DELETE /users/me       (204; cascades)
@@ -18,6 +20,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 
 import { asyncHandler } from '../config/async-handler'
+import { AppError } from '../config/errors'
 import { parseBody } from '../config/validate'
 import {
   changePassword,
@@ -25,10 +28,13 @@ import {
   findUserById,
   resetUserData,
   updateAssessment,
+  updateAvatar,
   updateProfile,
 } from '../db/repos/users'
 import { requireBearer } from '../middleware/auth'
+import { profileImageUpload } from '../middleware/image-upload'
 import { revokeAllRefreshTokens } from '../services/auth'
+import { deleteProfileImage, uploadProfileImage } from '../services/cloudinary'
 
 const dateOfBirthSchema = z.union([
   z.number().int().nonnegative(),
@@ -49,12 +55,13 @@ const dateOfBirthSchema = z.union([
     }),
 ])
 
-const updateProfileSchema = z.object({
-  fullName: z.string().trim().min(1).optional(),
-  phone: z.string().trim().min(1).nullable().optional(),
-  dateOfBirth: dateOfBirthSchema.nullable().optional(),
-  avatarUrl: z.string().trim().min(1).nullable().optional(),
-})
+const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(1).optional(),
+    phone: z.string().trim().min(1).nullable().optional(),
+    dateOfBirth: dateOfBirthSchema.nullable().optional(),
+  })
+  .strict()
 
 const changePasswordSchema = z.object({
   oldPassword: z.string().min(1, 'oldPassword is required'),
@@ -99,6 +106,35 @@ usersRouter.put(
   })
 )
 
+usersRouter.put(
+  '/me/avatar',
+  profileImageUpload,
+  asyncHandler(async (req, res) => {
+    if (!req.file) {
+      throw AppError.validation('image is required')
+    }
+    const userId = req.auth?.userId as string
+    const avatarUrl = await uploadProfileImage(userId, req.file.buffer)
+    const updated = await updateAvatar(userId, avatarUrl)
+    res.json({ user: updated })
+  })
+)
+
+usersRouter.delete(
+  '/me/avatar',
+  asyncHandler(async (req, res) => {
+    const userId = req.auth?.userId as string
+    const user = await findUserById(userId)
+    if (!user) {
+      res.status(404).json({ error: { code: 'NOT_FOUND', message: 'User not found' } })
+      return
+    }
+    if (user.avatarUrl) await deleteProfileImage(userId)
+    const updated = await updateAvatar(userId, null)
+    res.json({ user: updated })
+  })
+)
+
 usersRouter.post(
   '/me/password',
   asyncHandler(async (req, res) => {
@@ -123,7 +159,10 @@ usersRouter.put(
 usersRouter.delete(
   '/me',
   asyncHandler(async (req, res) => {
-    await deleteUser(req.auth?.userId as string)
+    const userId = req.auth?.userId as string
+    const user = await findUserById(userId)
+    if (user?.avatarUrl) await deleteProfileImage(userId)
+    await deleteUser(userId)
     res.status(204).end()
   })
 )

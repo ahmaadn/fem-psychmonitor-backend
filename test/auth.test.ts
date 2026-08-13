@@ -252,6 +252,42 @@ describe('POST /api/v1/auth/forgot-password + reset-password', () => {
     expect(reuse.status).toBe(401)
     expect(reuse.body.error.code).toBe('AUTH_TOKEN_INVALID')
   })
+
+  it('serves the backend reset page and accepts its form submission', async () => {
+    const { issuePasswordReset } = await import('../src/services/auth')
+    const { findUserByEmail } = await import('../src/db/repos/users')
+    await registerUser('reset.form@example.com', 'original-password-2')
+    const user = await findUserByEmail('reset.form@example.com')
+    if (!user) throw new Error('user not found')
+    const token = await issuePasswordReset(user.id)
+
+    const page = await fetch(
+      `${baseUrl}/api/v1/auth/reset-password?token=${encodeURIComponent(token)}`
+    )
+    expect(page.status).toBe(200)
+    expect(page.headers.get('content-type')).toContain('text/html')
+    expect(await page.text()).toContain('Reset your password')
+
+    const form = await fetch(`${baseUrl}/api/v1/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token, newPassword: 'form-password-1' }),
+    })
+    expect(form.status).toBe(200)
+    expect(await form.text()).toContain('Password reset complete')
+
+    const login = await postJson<AuthSuccess | ErrorBody>('/api/v1/auth/login', {
+      email: 'reset.form@example.com',
+      password: 'form-password-1',
+    })
+    expect(login.status).toBe(200)
+  })
+
+  it('rejects an invalid token before rendering the reset form', async () => {
+    const page = await fetch(`${baseUrl}/api/v1/auth/reset-password?token=invalid`)
+    expect(page.status).toBe(401)
+    expect(page.headers.get('content-type')).toContain('application/json')
+  })
 })
 
 describe('POST /api/v1/auth/logout', () => {
