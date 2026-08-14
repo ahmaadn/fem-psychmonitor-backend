@@ -12,6 +12,7 @@ import { runMigrations } from './db/migrator'
 import { seedIfEmpty } from './db/seed'
 import { env } from './env'
 import { authRouter } from './routes/auth'
+import { dailyMoodsRouter } from './routes/daily-moods'
 import { masterRouter } from './routes/master'
 import { sessionsRouter } from './routes/sessions'
 import { statsRouter } from './routes/stats'
@@ -97,6 +98,7 @@ export function createApp(): Express {
   // segment can never be captured by `/sessions/:id`.
   app.use('/api/v1/stats', statsRouter)
   app.use('/api/v1/sessions', sessionsRouter)
+  app.use('/api/v1/daily-moods', dailyMoodsRouter)
   app.use('/api/v1/master', masterRouter)
   app.use('/api/v1/sync', syncRouter)
 

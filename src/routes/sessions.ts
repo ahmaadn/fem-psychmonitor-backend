@@ -38,12 +38,22 @@ import {
 } from '../db/repos/sessions'
 import { requireBearer } from '../middleware/auth'
 
+const emotionSchema = z.enum(['happy', 'sad', 'anger', 'fearful', 'disgust', 'neutral'])
+
+const epochMsSchema = z.union([
+  z.number().int().nonnegative(),
+  z.iso
+    .datetime({ offset: true, local: true })
+    .transform(value => Date.parse(value))
+    .pipe(z.number().int().nonnegative()),
+])
+
 const resultSchema = z.object({
   id: z.string().trim().min(1),
   sessionId: z.string().trim().min(1),
   startSec: z.number(),
   endSec: z.number(),
-  label: z.string().trim().min(1),
+  label: emotionSchema,
   confidence: z.number(),
   allProbs: z.array(z.number()).length(6),
 })
@@ -51,22 +61,22 @@ const resultSchema = z.object({
 const sessionSchema = z.object({
   id: z.string().trim().min(1),
   userId: z.string().trim().min(1),
-  startedAt: z.number().int().nonnegative(),
-  stoppedAt: z.number().int().nonnegative(),
+  startedAt: epochMsSchema,
+  stoppedAt: epochMsSchema,
   sourceType: z.enum(['live', 'upload']),
   audioFilePath: z.string().nullable().optional(),
-  dominantEmotion: z.string().trim().min(1),
+  dominantEmotion: emotionSchema,
   dominantConfidence: z.number(),
   note: z.string().nullable().optional(),
-  correctedEmotion: z.string().trim().min(1).nullable().optional(),
-  selfReportEmotion: z.string().trim().min(1).nullable().optional(),
+  correctedEmotion: emotionSchema.nullable().optional(),
+  selfReportEmotion: emotionSchema.nullable().optional(),
   results: z.array(resultSchema).default([]),
 })
 
 const patchSchema = z.object({
   note: z.string().nullable().optional(),
-  correctedEmotion: z.string().trim().min(1).nullable().optional(),
-  selfReportEmotion: z.string().trim().min(1).nullable().optional(),
+  correctedEmotion: emotionSchema.nullable().optional(),
+  selfReportEmotion: emotionSchema.nullable().optional(),
 })
 
 const idParamSchema = z.object({ id: z.string().trim().min(1) })
@@ -133,6 +143,9 @@ sessionsRouter.put(
     if (body.userId !== req.auth?.userId) {
       // Don't let one user overwrite another user's session by id collision.
       throw AppError.auth('Session userId does not match the bearer token')
+    }
+    if (body.results.some(result => result.sessionId !== id)) {
+      throw AppError.validation('Result `sessionId` and path `:id` must match')
     }
     const input: SessionInput = {
       ...body,

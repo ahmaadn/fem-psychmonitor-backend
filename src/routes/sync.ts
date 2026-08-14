@@ -20,6 +20,7 @@ import { z } from 'zod'
 
 import { asyncHandler } from '../config/async-handler'
 import { parseQuery } from '../config/validate'
+import { listDailyMoodsChangedSince } from '../db/repos/moods'
 import { listChangedSince } from '../db/repos/sessions'
 import { findUserById } from '../db/repos/users'
 import { requireBearer } from '../middleware/auth'
@@ -42,15 +43,17 @@ syncRouter.get(
     // request is picked up by the *next* pull rather than being skipped.
     const serverTime = Date.now()
 
-    const [user, sessions] = await Promise.all([
+    const [user, sessions, dailyMoods] = await Promise.all([
       findUserById(userId),
       listChangedSince(userId, since),
+      listDailyMoodsChangedSince(userId, since),
     ])
 
     res.json({
       serverTime,
       users: user ? [user] : [],
       sessions,
+      dailyMoods,
     })
   })
 )

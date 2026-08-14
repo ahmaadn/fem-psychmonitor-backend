@@ -11,7 +11,7 @@ import { eq } from 'drizzle-orm'
 
 import { AppError } from '../../config/errors'
 import { hashPassword, verifyPassword } from '../../services/auth'
-import { getDb, tables } from '../client'
+import { type Db, getDb, runInTransaction, tables } from '../client'
 
 export interface UserRowJson {
   id: string
@@ -165,6 +165,43 @@ export async function updateProfile(
   return after
 }
 
+export interface SyncUserInput {
+  fullName: string
+  phone: string | null
+  dateOfBirth: number | null
+  oceanScores: { O: number; C: number; E: number; A: number; N: number } | null
+  oceanCompletedAt: number | null
+  psychScore: number | null
+  psychClass: string | null
+}
+
+export async function syncUserState(userId: string, input: SyncUserInput): Promise<UserRowJson> {
+  const existing = await findUserById(userId)
+  if (!existing) throw AppError.notFound('User not found')
+
+  await getDb()
+    .update(tables.users)
+    .set({
+      fullName: input.fullName,
+      phone: input.phone,
+      dateOfBirth: input.dateOfBirth,
+      oceanO: input.oceanScores?.O ?? null,
+      oceanC: input.oceanScores?.C ?? null,
+      oceanE: input.oceanScores?.E ?? null,
+      oceanA: input.oceanScores?.A ?? null,
+      oceanN: input.oceanScores?.N ?? null,
+      oceanCompletedAt: input.oceanCompletedAt,
+      psychScore: input.psychScore,
+      psychClass: input.psychClass,
+      updatedAt: Date.now(),
+    })
+    .where(eq(tables.users.id, userId))
+
+  const after = await findUserById(userId)
+  if (!after) throw AppError.internal('User vanished during sync')
+  return after
+}
+
 export async function updateAvatar(userId: string, avatarUrl: string | null): Promise<UserRowJson> {
   const existing = await findUserById(userId)
   if (!existing) throw AppError.notFound('User not found')
@@ -234,26 +271,25 @@ export async function updateAssessment(
  * `sqlite_auth_repository.dart:288-303` exactly).
  */
 export async function resetUserData(userId: string): Promise<void> {
-  const db = getDb()
-  await db.delete(tables.dailyMoods).where(eq(tables.dailyMoods.userId, userId))
-  await db.delete(tables.mentalScoreLog).where(eq(tables.mentalScoreLog.userId, userId))
-  // detection_sessions has a CASCADE FK on user_id; deleting sessions removes
-  // their results in turn.
-  await db.delete(tables.detectionSessions).where(eq(tables.detectionSessions.userId, userId))
-  await db
-    .update(tables.users)
-    .set({
-      oceanO: null,
-      oceanC: null,
-      oceanE: null,
-      oceanA: null,
-      oceanN: null,
-      oceanCompletedAt: null,
-      psychScore: null,
-      psychClass: null,
-      updatedAt: Date.now(),
-    })
-    .where(eq(tables.users.id, userId))
+  await runInTransaction(async (tx: Db) => {
+    await tx.delete(tables.dailyMoods).where(eq(tables.dailyMoods.userId, userId))
+    await tx.delete(tables.mentalScoreLog).where(eq(tables.mentalScoreLog.userId, userId))
+    await tx.delete(tables.detectionSessions).where(eq(tables.detectionSessions.userId, userId))
+    await tx
+      .update(tables.users)
+      .set({
+        oceanO: null,
+        oceanC: null,
+        oceanE: null,
+        oceanA: null,
+        oceanN: null,
+        oceanCompletedAt: null,
+        psychScore: null,
+        psychClass: null,
+        updatedAt: Date.now(),
+      })
+      .where(eq(tables.users.id, userId))
+  })
 }
 
 export async function changePassword(

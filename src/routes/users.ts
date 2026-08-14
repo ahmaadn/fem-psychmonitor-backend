@@ -27,6 +27,7 @@ import {
   deleteUser,
   findUserById,
   resetUserData,
+  syncUserState,
   updateAssessment,
   updateAvatar,
   updateProfile,
@@ -35,6 +36,14 @@ import { requireBearer } from '../middleware/auth'
 import { profileImageUpload } from '../middleware/image-upload'
 import { revokeAllRefreshTokens } from '../services/auth'
 import { deleteProfileImage, uploadProfileImage } from '../services/cloudinary'
+
+const epochOrIsoSchema = z.union([
+  z.number().int().nonnegative(),
+  z
+    .union([z.iso.date(), z.iso.datetime({ offset: true, local: true })])
+    .transform(value => Date.parse(value))
+    .pipe(z.number().int().nonnegative()),
+])
 
 const dateOfBirthSchema = z.union([
   z.number().int().nonnegative(),
@@ -62,6 +71,40 @@ const updateProfileSchema = z
     dateOfBirth: dateOfBirthSchema.nullable().optional(),
   })
   .strict()
+
+const userSyncSchema = z
+  .object({
+    fullName: z.string().trim().min(1),
+    phone: z.string().trim().min(1).nullable(),
+    dateOfBirth: epochOrIsoSchema.nullable(),
+    oceanScores: z
+      .object({
+        O: z.number(),
+        C: z.number(),
+        E: z.number(),
+        A: z.number(),
+        N: z.number(),
+      })
+      .nullable(),
+    oceanCompletedAt: epochOrIsoSchema.nullable(),
+    psychScore: z.number().int().nullable(),
+    psychClass: z.string().trim().min(1).nullable(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if ((value.oceanScores === null) !== (value.oceanCompletedAt === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'oceanScores and oceanCompletedAt must both be null or both be set',
+      })
+    }
+    if ((value.psychScore === null) !== (value.psychClass === null)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'psychScore and psychClass must both be null or both be set',
+      })
+    }
+  })
 
 const changePasswordSchema = z.object({
   oldPassword: z.string().min(1, 'oldPassword is required'),
@@ -102,6 +145,15 @@ usersRouter.put(
   asyncHandler(async (req, res) => {
     const body = parseBody(req, updateProfileSchema)
     const updated = await updateProfile(req.auth?.userId as string, body)
+    res.json({ user: updated })
+  })
+)
+
+usersRouter.put(
+  '/me/sync',
+  asyncHandler(async (req, res) => {
+    const body = parseBody(req, userSyncSchema)
+    const updated = await syncUserState(req.auth?.userId as string, body)
     res.json({ user: updated })
   })
 )

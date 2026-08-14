@@ -14,6 +14,14 @@ interface ErrorBody {
   error: { code: string; message: string }
 }
 
+interface DailyMoodPayload {
+  userId: string
+  date: string
+  emotion: string
+  createdAt: number
+  updatedAt: number
+}
+
 interface SessionPayload {
   id: string
   userId: string
@@ -181,16 +189,33 @@ describe('profile image upload contract', () => {
 })
 
 describe('PUT /api/v1/sessions/:id — idempotent upsert', () => {
-  it('creates a session and returns it with its results', async () => {
-    const fixture = sessionFixture()
+  it('accepts epoch-ms timestamps and returns them unchanged', async () => {
+    const fixture = sessionFixture({ startedAt: 1_723_596_000_000, stoppedAt: 1_723_596_060_000 })
     const res = await api<{ session: SessionPayload }>('PUT', `/api/v1/sessions/${fixture.id}`, {
       body: fixture,
     })
     expect(res.status).toBe(200)
     expect(res.body.session.id).toBe(fixture.id)
+    expect(res.body.session.startedAt).toBe(fixture.startedAt)
+    expect(res.body.session.stoppedAt).toBe(fixture.stoppedAt)
     expect(res.body.session.dominantEmotion).toBe('happy')
     expect(res.body.session.results).toHaveLength(1)
     expect(res.body.session.results[0]?.allProbs).toHaveLength(6)
+  })
+
+  it('normalizes ISO-8601 timestamps to epoch milliseconds', async () => {
+    const fixture = sessionFixture()
+    const startedAt = '2026-08-14T03:10:17.123'
+    const stoppedAt = '2026-08-14T10:11:17.456+07:00'
+    const res = await api<{ session: SessionPayload }>('PUT', `/api/v1/sessions/${fixture.id}`, {
+      body: { ...fixture, startedAt, stoppedAt },
+    })
+
+    expect(res.status).toBe(200)
+    expect(res.body.session.startedAt).toBe(Date.parse(startedAt))
+    expect(res.body.session.stoppedAt).toBe(Date.parse(stoppedAt))
+    expect(typeof res.body.session.startedAt).toBe('number')
+    expect(typeof res.body.session.stoppedAt).toBe('number')
   })
 
   it('is idempotent — the same id twice yields one row, not two', async () => {
@@ -232,6 +257,38 @@ describe('PUT /api/v1/sessions/:id — idempotent upsert', () => {
     const res = await api<ErrorBody>('PUT', '/api/v1/sessions/some-other-id', { body: fixture })
     expect(res.status).toBe(400)
     expect(res.body.error.code).toBe('VALIDATION_ERROR')
+  })
+
+  it('rejects a detection result whose sessionId disagrees with the parent session', async () => {
+    const fixture = sessionFixture()
+    const res = await api<ErrorBody>('PUT', `/api/v1/sessions/${fixture.id}`, {
+      body: {
+        ...fixture,
+        results: [{ ...fixture.results[0], sessionId: 'different-session' }],
+      },
+    })
+
+    expect(res.status).toBe(400)
+    expect(res.body.error.code).toBe('VALIDATION_ERROR')
+
+    const after = await api<ErrorBody>('GET', `/api/v1/sessions/${fixture.id}`)
+    expect(after.status).toBe(404)
+  })
+
+  it('rejects unknown emotions in every PUT emotion field', async () => {
+    const fixture = sessionFixture()
+    const invalidPayloads = [
+      { ...fixture, dominantEmotion: 'joy' },
+      { ...fixture, correctedEmotion: 'joy' },
+      { ...fixture, selfReportEmotion: 'joy' },
+      { ...fixture, results: [{ ...fixture.results[0], label: 'joy' }] },
+    ]
+
+    for (const body of invalidPayloads) {
+      const res = await api<ErrorBody>('PUT', `/api/v1/sessions/${fixture.id}`, { body })
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
+    }
   })
 
   it('rejects an allProbs array that is not length 6', async () => {
@@ -301,6 +358,17 @@ describe('PATCH /api/v1/sessions/:id', () => {
     })
     expect(res.body.session.note).toBe('keep me')
     expect(res.body.session.selfReportEmotion).toBe('neutral')
+  })
+
+  it('rejects unknown corrected and self-report emotions', async () => {
+    const fixture = sessionFixture()
+    await api('PUT', `/api/v1/sessions/${fixture.id}`, { body: fixture })
+
+    for (const body of [{ correctedEmotion: 'joy' }, { selfReportEmotion: 'joy' }]) {
+      const res = await api<ErrorBody>('PATCH', `/api/v1/sessions/${fixture.id}`, { body })
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
+    }
   })
 
   it('404s for a session that does not exist', async () => {
@@ -467,6 +535,69 @@ describe('GET /api/v1/stats/*', () => {
   })
 })
 
+describe('daily moods routes', () => {
+  it('creates and updates one user-scoped mood while preserving createdAt', async () => {
+    const date = '2026-08-14'
+    const created = await api<{ mood: DailyMoodPayload }>('PUT', `/api/v1/daily-moods/${date}`, {
+      body: { emotion: 'happy' },
+    })
+    const updated = await api<{ mood: DailyMoodPayload }>('PUT', `/api/v1/daily-moods/${date}`, {
+      body: { emotion: 'sad' },
+    })
+
+    expect(created.status).toBe(200)
+    expect(created.body.mood).toMatchObject({ userId, date, emotion: 'happy' })
+    expect(updated.status).toBe(200)
+    expect(updated.body.mood).toMatchObject({ userId, date, emotion: 'sad' })
+    expect(updated.body.mood.createdAt).toBe(created.body.mood.createdAt)
+    expect(updated.body.mood.updatedAt).toBeGreaterThanOrEqual(created.body.mood.updatedAt)
+
+    const reg = await api<{ user: { id: string }; accessToken: string }>(
+      'POST',
+      '/api/v1/auth/register',
+      {
+        token: null,
+        body: {
+          fullName: 'Mood Scope User',
+          email: 'api.mood.scope@example.com',
+          password: 'mood-scope-password-1',
+        },
+      }
+    )
+    const scoped = await api<{ mood: DailyMoodPayload }>('PUT', `/api/v1/daily-moods/${date}`, {
+      token: reg.body.accessToken,
+      body: { emotion: 'anger' },
+    })
+    expect(scoped.body.mood.userId).toBe(reg.body.user.id)
+    expect(scoped.body.mood.emotion).toBe('anger')
+
+    const { getRawSqlite } = await import('../src/db/client')
+    const raw = getRawSqlite()
+    if (raw) {
+      const row = raw
+        .prepare<[string], { c: number }>('SELECT COUNT(*) AS c FROM daily_moods WHERE date = ?')
+        .get(date)
+      expect(row?.c).toBe(2)
+    }
+  })
+
+  it('rejects malformed, impossible, and unknown mood values', async () => {
+    for (const date of ['14-08-2026', '2026-02-30']) {
+      const res = await api<ErrorBody>('PUT', `/api/v1/daily-moods/${date}`, {
+        body: { emotion: 'happy' },
+      })
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
+    }
+
+    const emotion = await api<ErrorBody>('PUT', '/api/v1/daily-moods/2026-08-15', {
+      body: { emotion: 'joy' },
+    })
+    expect(emotion.status).toBe(400)
+    expect(emotion.body.error.code).toBe('VALIDATION_ERROR')
+  })
+})
+
 describe('users routes', () => {
   it('GET /users/me returns the caller profile', async () => {
     const res = await api<{ user: { id: string; email: string } }>('GET', '/api/v1/users/me')
@@ -484,6 +615,84 @@ describe('users routes', () => {
     expect(res.status).toBe(200)
     expect(res.body.user.fullName).toBe('Renamed Fixture')
     expect(res.body.user.email).toBe('api.fixture@example.com')
+  })
+
+  it('PUT /users/me/sync replaces profile and assessment state without adding score logs', async () => {
+    const reg = await api<{ user: { id: string }; accessToken: string }>(
+      'POST',
+      '/api/v1/auth/register',
+      {
+        token: null,
+        body: {
+          fullName: 'Sync User',
+          email: 'api.user.sync@example.com',
+          password: 'user-sync-password-1',
+        },
+      }
+    )
+    const token = reg.body.accessToken
+    const syncUserId = reg.body.user.id
+    const body = {
+      fullName: 'Synced User',
+      phone: null,
+      dateOfBirth: '1994-05-06',
+      oceanScores: { O: 4.2, C: 3.1, E: 2.9, A: 4.4, N: 1.8 },
+      oceanCompletedAt: '2026-08-14T10:11:17.456+07:00',
+      psychScore: 37,
+      psychClass: 'rentan',
+    }
+
+    const first = await api<{
+      user: {
+        fullName: string
+        dateOfBirth: number | null
+        oceanCompletedAt: number | null
+        psychScore: number | null
+        psychClass: string | null
+      }
+    }>('PUT', '/api/v1/users/me/sync', { token, body })
+    const second = await api('PUT', '/api/v1/users/me/sync', { token, body })
+
+    expect(first.status).toBe(200)
+    expect(second.status).toBe(200)
+    expect(first.body.user).toMatchObject({
+      fullName: 'Synced User',
+      dateOfBirth: Date.parse(body.dateOfBirth),
+      oceanCompletedAt: Date.parse(body.oceanCompletedAt),
+      psychScore: 37,
+      psychClass: 'rentan',
+    })
+
+    const { getRawSqlite } = await import('../src/db/client')
+    const raw = getRawSqlite()
+    if (raw) {
+      const row = raw
+        .prepare<[string], { c: number }>(
+          'SELECT COUNT(*) AS c FROM mental_score_log WHERE user_id = ?'
+        )
+        .get(syncUserId)
+      expect(row?.c).toBe(0)
+    }
+  })
+
+  it('PUT /users/me/sync enforces paired nullable assessment fields', async () => {
+    const base = {
+      fullName: 'Pair Validation',
+      phone: null,
+      dateOfBirth: null,
+      oceanScores: null,
+      oceanCompletedAt: null,
+      psychScore: null,
+      psychClass: null,
+    }
+    for (const body of [
+      { ...base, oceanCompletedAt: Date.now() },
+      { ...base, psychScore: 10 },
+    ]) {
+      const res = await api<ErrorBody>('PUT', '/api/v1/users/me/sync', { body })
+      expect(res.status).toBe(400)
+      expect(res.body.error.code).toBe('VALIDATION_ERROR')
+    }
   })
 
   it('PUT /users/me/assessment stores scores and appends a mental_score_log row', async () => {
@@ -543,6 +752,10 @@ describe('users routes', () => {
       body: { ...sessionFixture({ id }), userId: resetUserId },
       token,
     })
+    await api('PUT', '/api/v1/daily-moods/2026-08-16', {
+      token,
+      body: { emotion: 'fearful' },
+    })
     await api('PUT', '/api/v1/users/me/assessment', {
       token,
       body: {
@@ -565,6 +778,15 @@ describe('users routes', () => {
 
     const sessions = await api<{ items: SessionPayload[] }>('GET', '/api/v1/sessions', { token })
     expect(sessions.body.items).toHaveLength(0)
+
+    const { getRawSqlite } = await import('../src/db/client')
+    const raw = getRawSqlite()
+    if (raw) {
+      const row = raw
+        .prepare<[string], { c: number }>('SELECT COUNT(*) AS c FROM daily_moods WHERE user_id = ?')
+        .get(resetUserId)
+      expect(row?.c).toBe(0)
+    }
   })
 
   it('DELETE /users/me removes the account and cascades its sessions', async () => {
@@ -634,24 +856,34 @@ describe('GET /api/v1/master/* — public reference data', () => {
 })
 
 describe('GET /api/v1/sync', () => {
-  it('returns the caller, their sessions, and a server clock', async () => {
+  it('returns the caller, their sessions, moods, and a server clock', async () => {
+    const date = '2026-08-17'
+    await api('PUT', `/api/v1/daily-moods/${date}`, { body: { emotion: 'neutral' } })
     const before = Date.now()
     const res = await api<{
       serverTime: number
       users: Array<{ id: string }>
       sessions: SessionPayload[]
+      dailyMoods: DailyMoodPayload[]
     }>('GET', '/api/v1/sync?since=0')
     expect(res.status).toBe(200)
     expect(res.body.serverTime).toBeGreaterThanOrEqual(before)
     expect(res.body.users).toHaveLength(1)
     expect(res.body.users[0]?.id).toBe(userId)
     expect(Array.isArray(res.body.sessions)).toBe(true)
+    expect(res.body.dailyMoods).toContainEqual(
+      expect.objectContaining({ userId, date, emotion: 'neutral' })
+    )
   })
 
   it('filters by the `since` cursor', async () => {
     const future = Date.now() + 60_000
-    const res = await api<{ sessions: SessionPayload[] }>('GET', `/api/v1/sync?since=${future}`)
+    const res = await api<{ sessions: SessionPayload[]; dailyMoods: DailyMoodPayload[] }>(
+      'GET',
+      `/api/v1/sync?since=${future}`
+    )
     expect(res.status).toBe(200)
     expect(res.body.sessions).toHaveLength(0)
+    expect(res.body.dailyMoods).toHaveLength(0)
   })
 })
