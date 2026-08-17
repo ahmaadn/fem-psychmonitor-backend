@@ -3,7 +3,6 @@ import { createServer, type Server } from 'node:http'
 import cors from 'cors'
 import express, { type Express, type NextFunction, type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
-import * as helmet from 'helmet'
 
 import { AppError, errorBody, wrapError } from './config/errors.js'
 import { logger } from './config/logger.js'
@@ -27,9 +26,7 @@ import { usersRouter } from './routes/users.js'
 export function createApp(): Express {
   const app = express()
 
-  // ── Hardening ─────────────────────────────────────────────────────────
   app.disable('x-powered-by')
-  app.use(helmet.default())
 
   // CORS is an allowlist. An empty CORS_ORIGINS blocks *browser* origins
   // outright; non-browser clients (the Flutter app) send no Origin header and
