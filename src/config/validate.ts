@@ -7,7 +7,7 @@
 import type { Request } from 'express'
 import type { ZodType } from 'zod'
 
-import { AppError } from './errors'
+import { AppError } from './errors.js'
 
 export function parseBody<T>(req: Request, schema: ZodType<T>): T {
   const result = schema.safeParse(req.body)

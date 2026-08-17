@@ -19,9 +19,9 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { AppError } from '../config/errors'
-import { parseBody } from '../config/validate'
+import { asyncHandler } from '../config/async-handler.js'
+import { AppError } from '../config/errors.js'
+import { parseBody } from '../config/validate.js'
 import {
   changePassword,
   deleteUser,
@@ -31,11 +31,11 @@ import {
   updateAssessment,
   updateAvatar,
   updateProfile,
-} from '../db/repos/users'
-import { requireBearer } from '../middleware/auth'
-import { profileImageUpload } from '../middleware/image-upload'
-import { revokeAllRefreshTokens } from '../services/auth'
-import { deleteProfileImage, uploadProfileImage } from '../services/cloudinary'
+} from '../db/repos/users.js'
+import { requireBearer } from '../middleware/auth.js'
+import { profileImageUpload } from '../middleware/image-upload.js'
+import { revokeAllRefreshTokens } from '../services/auth.js'
+import { deleteProfileImage, uploadProfileImage } from '../services/cloudinary.js'
 
 const epochOrIsoSchema = z.union([
   z.number().int().nonnegative(),

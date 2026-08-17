@@ -1,8 +1,8 @@
 /* Boot smoke: prove /health returns 200 against DB_DRIVER=memory. */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { closeDb, getRawSqlite } from '../src/db/client'
-import { boot } from '../src/index'
+import { closeDb, getRawSqlite } from '../src/db/client.js'
+import { boot } from '../src/index.js'
 
 let baseUrl: string
 let server: Awaited<ReturnType<typeof boot>>

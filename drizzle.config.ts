@@ -2,7 +2,7 @@ import 'dotenv/config'
 
 import { defineConfig } from 'drizzle-kit'
 
-import { DB_DRIVERS, type DbDriver } from './src/env'
+import { DB_DRIVERS, type DbDriver } from './src/env.js'
 
 function readDriver(): DbDriver {
   const raw = process.env['DB_DRIVER']

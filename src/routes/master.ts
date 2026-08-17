@@ -13,8 +13,8 @@
 import { asc } from 'drizzle-orm'
 import { Router } from 'express'
 
-import { asyncHandler } from '../config/async-handler'
-import { getDb, tables } from '../db/client'
+import { asyncHandler } from '../config/async-handler.js'
+import { getDb, tables } from '../db/client.js'
 
 export const masterRouter: Router = Router()
 

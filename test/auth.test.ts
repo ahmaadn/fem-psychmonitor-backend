@@ -10,7 +10,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { boot } from '../src/index'
+import { boot } from '../src/index.js'
 
 interface ErrorBody {
   error: { code: string; message: string }
@@ -223,8 +223,8 @@ describe('POST /api/v1/auth/forgot-password + reset-password', () => {
     // Trigger the request; the token is logged via the logger transport. To
     // get the token into the test without parsing logs, call the service
     // directly — that's what production mailers will do.
-    const { issuePasswordReset } = await import('../src/services/auth')
-    const { findUserByEmail } = await import('../src/db/repos/users')
+    const { issuePasswordReset } = await import('../src/services/auth.js')
+    const { findUserByEmail } = await import('../src/db/repos/users.js')
     await registerUser('reset.test@example.com', 'original-password-1')
     const user = await findUserByEmail('reset.test@example.com')
     if (!user) throw new Error('user not found')
@@ -254,8 +254,8 @@ describe('POST /api/v1/auth/forgot-password + reset-password', () => {
   })
 
   it('serves the backend reset page and accepts its form submission', async () => {
-    const { issuePasswordReset } = await import('../src/services/auth')
-    const { findUserByEmail } = await import('../src/db/repos/users')
+    const { issuePasswordReset } = await import('../src/services/auth.js')
+    const { findUserByEmail } = await import('../src/db/repos/users.js')
     await registerUser('reset.form@example.com', 'original-password-2')
     const user = await findUserByEmail('reset.form@example.com')
     if (!user) throw new Error('user not found')

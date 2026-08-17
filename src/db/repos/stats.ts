@@ -21,7 +21,7 @@
 
 import { and, desc, eq, gte, lt, sql } from 'drizzle-orm'
 
-import { getDb, tables } from '../client'
+import { getDb, tables } from '../client.js'
 
 interface SessionRow {
   id: string

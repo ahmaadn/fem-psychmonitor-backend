@@ -1,6 +1,6 @@
 import { pino } from 'pino'
 
-import { env } from '../env'
+import { env } from '../env.js'
 
 /**
  * Shared pino logger configured from `LEVEL_LOG`.

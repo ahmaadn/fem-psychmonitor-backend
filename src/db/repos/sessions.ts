@@ -24,8 +24,8 @@
 
 import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm'
 
-import { AppError } from '../../config/errors'
-import { getDb, tables } from '../client'
+import { AppError } from '../../config/errors.js'
+import { getDb, tables } from '../client.js'
 
 export interface SessionInput {
   id: string

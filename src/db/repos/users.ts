@@ -9,9 +9,9 @@
 
 import { eq } from 'drizzle-orm'
 
-import { AppError } from '../../config/errors'
-import { hashPassword, verifyPassword } from '../../services/auth'
-import { type Db, getDb, runInTransaction, tables } from '../client'
+import { AppError } from '../../config/errors.js'
+import { hashPassword, verifyPassword } from '../../services/auth.js'
+import { type Db, getDb, runInTransaction, tables } from '../client.js'
 
 export interface UserRowJson {
   id: string

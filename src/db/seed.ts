@@ -20,8 +20,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { sql } from 'drizzle-orm'
-import { logger } from '../config/logger'
-import { getDb, getDriver, getRawSqlite, tables } from './client'
+import { logger } from '../config/logger.js'
+import { getDb, getDriver, getRawSqlite, tables } from './client.js'
 
 const SEED_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'seed')
 

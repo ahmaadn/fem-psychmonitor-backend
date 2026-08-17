@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto'
 
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary'
 
-import { AppError } from '../config/errors'
-import { env } from '../env'
+import { AppError } from '../config/errors.js'
+import { env } from '../env.js'
 
 const MAX_IMAGE_DIMENSION = 1024
 

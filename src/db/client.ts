@@ -21,9 +21,9 @@ import { type BetterSQLite3Database, drizzle as drizzleSqlite } from 'drizzle-or
 import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { Pool } from 'pg'
 
-import { type DbDriver, env } from '../env'
-import * as pgSchema from './schema/pg'
-import * as sqliteSchema from './schema/sqlite'
+import { type DbDriver, env } from '../env.js'
+import * as pgSchema from './schema/pg.js'
+import * as sqliteSchema from './schema/sqlite.js'
 
 export type Schema = typeof sqliteSchema
 export type SqliteDb = BetterSQLite3Database<typeof sqliteSchema>

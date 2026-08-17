@@ -23,9 +23,9 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { AppError } from '../config/errors'
-import { parseBody, parseParams, parseQuery } from '../config/validate'
+import { asyncHandler } from '../config/async-handler.js'
+import { AppError } from '../config/errors.js'
+import { parseBody, parseParams, parseQuery } from '../config/validate.js'
 import {
   deleteSession,
   getSessionById,
@@ -35,8 +35,8 @@ import {
   type SessionInput,
   type SessionJson,
   upsertSession,
-} from '../db/repos/sessions'
-import { requireBearer } from '../middleware/auth'
+} from '../db/repos/sessions.js'
+import { requireBearer } from '../middleware/auth.js'
 
 const emotionSchema = z.enum(['happy', 'sad', 'anger', 'fearful', 'disgust', 'neutral'])
 
@@ -111,7 +111,7 @@ sessionsRouter.get(
   '/calendar',
   asyncHandler(async (req, res) => {
     const query = parseQuery(req, calendarQuerySchema)
-    const { calendarFor } = await import('../db/repos/sessions')
+    const { calendarFor } = await import('../db/repos/sessions.js')
     const map = await calendarFor(req.auth?.userId as string, query.year, query.month)
     res.json({ year: query.year, month: query.month, days: map })
   })

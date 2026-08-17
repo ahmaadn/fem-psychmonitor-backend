@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 
-import { AppError } from '../config/errors'
-import { verifyAccessToken } from '../services/auth'
+import { AppError } from '../config/errors.js'
+import { verifyAccessToken } from '../services/auth.js'
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace

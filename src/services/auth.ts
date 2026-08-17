@@ -22,9 +22,9 @@ import bcrypt from 'bcrypt'
 import { and, eq, isNull } from 'drizzle-orm'
 import jwt, { type SignOptions } from 'jsonwebtoken'
 
-import { AppError } from '../config/errors'
-import { type Db, getDb, runInTransaction, tables } from '../db/client'
-import { env } from '../env'
+import { AppError } from '../config/errors.js'
+import { type Db, getDb, runInTransaction, tables } from '../db/client.js'
+import { env } from '../env.js'
 
 const BCRYPT_COST = 10
 

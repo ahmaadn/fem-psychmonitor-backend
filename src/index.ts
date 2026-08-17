@@ -5,19 +5,19 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import rateLimit from 'express-rate-limit'
 import helmet from 'helmet'
 
-import { AppError, errorBody, wrapError } from './config/errors'
-import { logger } from './config/logger'
-import { closeDb, getDriver, pingDb } from './db/client'
-import { runMigrations } from './db/migrator'
-import { seedIfEmpty } from './db/seed'
-import { env } from './env'
-import { authRouter } from './routes/auth'
-import { dailyMoodsRouter } from './routes/daily-moods'
-import { masterRouter } from './routes/master'
-import { sessionsRouter } from './routes/sessions'
-import { statsRouter } from './routes/stats'
-import { syncRouter } from './routes/sync'
-import { usersRouter } from './routes/users'
+import { AppError, errorBody, wrapError } from './config/errors.js'
+import { logger } from './config/logger.js'
+import { closeDb, getDriver, pingDb } from './db/client.js'
+import { runMigrations } from './db/migrator.js'
+import { seedIfEmpty } from './db/seed.js'
+import { env } from './env.js'
+import { authRouter } from './routes/auth.js'
+import { dailyMoodsRouter } from './routes/daily-moods.js'
+import { masterRouter } from './routes/master.js'
+import { sessionsRouter } from './routes/sessions.js'
+import { statsRouter } from './routes/stats.js'
+import { syncRouter } from './routes/sync.js'
+import { usersRouter } from './routes/users.js'
 
 /**
  * Build the Express app. Pure factory — no `listen()`, no process-level
@@ -128,6 +128,9 @@ export function createApp(): Express {
 
   return app
 }
+
+// Vercel invokes the exported Express app as a serverless function.
+export default createApp()
 
 /**
  * Boot the API: migrate, seed, then listen. Returns the server so the caller

@@ -18,12 +18,12 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { parseQuery } from '../config/validate'
-import { listDailyMoodsChangedSince } from '../db/repos/moods'
-import { listChangedSince } from '../db/repos/sessions'
-import { findUserById } from '../db/repos/users'
-import { requireBearer } from '../middleware/auth'
+import { asyncHandler } from '../config/async-handler.js'
+import { parseQuery } from '../config/validate.js'
+import { listDailyMoodsChangedSince } from '../db/repos/moods.js'
+import { listChangedSince } from '../db/repos/sessions.js'
+import { findUserById } from '../db/repos/users.js'
+import { requireBearer } from '../middleware/auth.js'
 
 const syncQuerySchema = z.object({
   since: z.coerce.number().int().nonnegative().default(0),

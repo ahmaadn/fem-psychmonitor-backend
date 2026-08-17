@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express'
 import multer from 'multer'
 
-import { AppError } from '../config/errors'
+import { AppError } from '../config/errors.js'
 
 const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = new Set([

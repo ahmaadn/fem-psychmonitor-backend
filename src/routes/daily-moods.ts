@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { AppError } from '../config/errors'
-import { parseBody, parseParams } from '../config/validate'
-import { type Emotion, upsertDailyMood } from '../db/repos/moods'
-import { requireBearer } from '../middleware/auth'
+import { asyncHandler } from '../config/async-handler.js'
+import { AppError } from '../config/errors.js'
+import { parseBody, parseParams } from '../config/validate.js'
+import { type Emotion, upsertDailyMood } from '../db/repos/moods.js'
+import { requireBearer } from '../middleware/auth.js'
 
 const dateParamSchema = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) })
 const moodSchema = z

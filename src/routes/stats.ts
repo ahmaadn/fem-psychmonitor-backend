@@ -15,10 +15,10 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { parseQuery } from '../config/validate'
-import { chartSeries, homeStats, weeklyChart } from '../db/repos/stats'
-import { requireBearer } from '../middleware/auth'
+import { asyncHandler } from '../config/async-handler.js'
+import { parseQuery } from '../config/validate.js'
+import { chartSeries, homeStats, weeklyChart } from '../db/repos/stats.js'
+import { requireBearer } from '../middleware/auth.js'
 
 const tzQuerySchema = z.object({
   tzOffsetMinutes: z.coerce

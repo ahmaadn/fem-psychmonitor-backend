@@ -8,7 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { boot } from '../src/index'
+import { boot } from '../src/index.js'
 
 interface ErrorBody {
   error: { code: string; message: string }
@@ -392,7 +392,7 @@ describe('DELETE /api/v1/sessions/:id', () => {
     expect(after.status).toBe(404)
 
     // The child results must be gone too, not orphaned.
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const row = raw
@@ -571,7 +571,7 @@ describe('daily moods routes', () => {
     expect(scoped.body.mood.userId).toBe(reg.body.user.id)
     expect(scoped.body.mood.emotion).toBe('anger')
 
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const row = raw
@@ -663,7 +663,7 @@ describe('users routes', () => {
       psychClass: 'rentan',
     })
 
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const row = raw
@@ -710,7 +710,7 @@ describe('users routes', () => {
     expect(res.body.user.psychScore).toBe(42)
     expect(res.body.user.psychClass).toBe('Rentan')
 
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const row = raw
@@ -779,7 +779,7 @@ describe('users routes', () => {
     const sessions = await api<{ items: SessionPayload[] }>('GET', '/api/v1/sessions', { token })
     expect(sessions.body.items).toHaveLength(0)
 
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const row = raw
@@ -813,7 +813,7 @@ describe('users routes', () => {
     const del = await api('DELETE', '/api/v1/users/me', { token })
     expect(del.status).toBe(204)
 
-    const { getRawSqlite } = await import('../src/db/client')
+    const { getRawSqlite } = await import('../src/db/client.js')
     const raw = getRawSqlite()
     if (raw) {
       const sessionRow = raw

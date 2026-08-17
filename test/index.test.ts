@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-// Placeholder smoke test — real coverage arrives with Task 10.
-describe('bootstrap', () => {
-  it('runs', () => {
-    expect(1 + 1).toBe(2)
+import app from '../src/index.js'
+
+describe('serverless entrypoint', () => {
+  it('exports an Express request handler for Vercel', () => {
+    expect(app).toBeTypeOf('function')
   })
 })

@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url'
 
 import { migrate as migrateSqlite } from 'drizzle-orm/better-sqlite3/migrator'
 
-import { logger } from '../config/logger'
-import { getDb, getDriver, type SqliteDb } from './client'
+import { logger } from '../config/logger.js'
+import { getDb, getDriver, type SqliteDb } from './client.js'
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SQLITE_MIGRATIONS = path.join(PROJECT_ROOT, 'drizzle', 'sqlite')

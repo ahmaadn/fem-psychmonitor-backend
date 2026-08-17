@@ -1,6 +1,6 @@
 import { and, desc, eq, gte } from 'drizzle-orm'
 
-import { getDb, tables } from '../client'
+import { getDb, tables } from '../client.js'
 
 export type Emotion = 'happy' | 'sad' | 'anger' | 'fearful' | 'disgust' | 'neutral'
 

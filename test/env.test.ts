@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseEnv } from '../src/env'
+import { parseEnv } from '../src/env.js'
 
 const baseEnv: NodeJS.ProcessEnv = {
   NODE_ENV: 'test',

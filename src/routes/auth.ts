@@ -16,17 +16,17 @@
 import { Router } from 'express'
 import { z } from 'zod'
 
-import { asyncHandler } from '../config/async-handler'
-import { AppError } from '../config/errors'
-import { logger } from '../config/logger'
-import { parseBody } from '../config/validate'
+import { asyncHandler } from '../config/async-handler.js'
+import { AppError } from '../config/errors.js'
+import { logger } from '../config/logger.js'
+import { parseBody } from '../config/validate.js'
 import {
   changePasswordForReset,
   createUser,
   findUserByEmail,
   findUserById,
-} from '../db/repos/users'
-import { requireBearer } from '../middleware/auth'
+} from '../db/repos/users.js'
+import { requireBearer } from '../middleware/auth.js'
 import {
   consumePasswordReset,
   generateId,
@@ -38,8 +38,8 @@ import {
   signAccessToken,
   validatePasswordReset,
   verifyPassword,
-} from '../services/auth'
-import { buildPasswordResetUrl, sendPasswordResetEmail } from '../services/mailer'
+} from '../services/auth.js'
+import { buildPasswordResetUrl, sendPasswordResetEmail } from '../services/mailer.js'
 
 const GUEST_EMAIL = 'guest@local'
 

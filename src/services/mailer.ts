@@ -10,8 +10,8 @@
  * imported when actually needed so a logger-mode boot never pays for it.
  */
 
-import { logger } from '../config/logger'
-import { env } from '../env'
+import { logger } from '../config/logger.js'
+import { env } from '../env.js'
 
 export function buildPasswordResetUrl(token: string): string {
   const url = new URL('/api/v1/auth/reset-password', env.backendUrl)
